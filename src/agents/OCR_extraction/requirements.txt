@@ -1,6 +1,11 @@
 fastapi
 uvicorn
+python-dotenv
+google-generativeai
 pytesseract
-pillow 
-python-multipart 
-opencv-python
+Pillow
+opencv-python-headless
+numpy
+streamlit
+requests
+python-multipart
