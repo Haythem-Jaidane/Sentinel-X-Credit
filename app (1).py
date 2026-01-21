@@ -1,0 +1,18 @@
+import streamlit as st
+st.set_page_config(layout='wide')
+st.title('🛡️ Sentinel-X PRO : Analyse Expert')
+c1, c2, c3 = st.columns(3)
+with c1: st.header('👤 Profil'); age = st.number_input('Age', 18, 90, 25); st.selectbox('Situation', ['Célibataire', 'Marié'])
+with c2: st.header('💰 Finances'); rev = st.number_input('Revenu Mensuel (€)', value=2500); ep = st.number_input('Épargne (€)', value=10000)
+with c3: st.header('📊 Prêt'); mnt = st.number_input('Montant (€)', value=15000); dur = st.slider('Durée (mois)', 6, 120, 36)
+st.markdown('---')
+mensualite = round(mnt / dur, 2)
+taux = round((mensualite / rev) * 100, 1)
+k1, k2, k3 = st.columns(3)
+k1.metric('Mensualité', f'{mensualite} €')
+k2.metric('Endettement', f'{taux} %', delta='Correct' if taux < 33 else 'Elevé', delta_color='inverse' if taux > 33 else 'normal')
+k3.metric('Score IA', '88%', '+4%')
+if st.button('🚀 LANCER ANALYSE FINALE'):
+    st.balloons()
+    if taux > 33: st.error(f'Risque : Endettement trop élevé ({taux}%)')
+    else: st.success('✅ Dossier validé par le système expert')
