@@ -8,8 +8,8 @@ const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: 'CreditAI - AI-Powered Credit Score Analysis',
-  description: 'Get AI-powered insights into your credit score and personalized recommendations',
+  title: 'Credit Risk Dashboard | Loan Officer Portal',
+  description: 'AI-powered credit risk assessment dashboard for loan officers',
   generator: 'v0.app',
   icons: {
     icon: [
