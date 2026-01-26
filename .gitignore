@@ -1,0 +1,27 @@
+venv
+.env
+# --- Python (Risk & OCR) ---
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+.env
+.env.local
+
+# --- Javascript/Frontend ---
+node_modules/
+.next/
+build/
+dist/
+.DS_Store
+
+# --- IDE Settings ---
+.vscode/
+.idea/
+
+# --- Logs & Databases ---
+*.log
+*.sqlite3
+qdrant_storage/
