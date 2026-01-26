@@ -1,204 +1,291 @@
-'use client';
+"use client";
 
-import { useEffect } from "react";
 import { useState } from "react";
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { CreditAccountsManager } from '@/components/credit-accounts-manager';
-import { ProfileManager } from '@/components/profile-manager';
-import { useProfiles } from '@/hooks/use-profiles';
-import { CreditCard, Plus, Users, FormInput, Zap, TrendingUp } from 'lucide-react';
-import Link from 'next/link';
-import MultiCreditForm from '@/components/MultiCreditForm';
-import FormGuidance from '@/components/FormGuidance';
-import CreditScoreChart from '@/components/CreditScoreChart';
-import AIInsights from '@/components/AIInsights';
-import CreditMetrics from '@/components/CreditMetrics';
+import { DashboardHeader } from "@/components/dashboard-header";
+import { ApplicantForm, type ApplicantData } from "@/components/applicant-form";
+import { RiskAssessment, type AssessmentResult } from "@/components/risk-assessment";
+import { ApplicantSummary } from "@/components/applicant-summary";
+import { Card, CardContent } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { TestTube2 } from "lucide-react";
 
-export default function Home() {
-  const {
-    profiles,
-    activeProfileId,
-    isLoaded,
-    createProfile,
-    deleteProfile,
-    updateProfileMetadata,
-    selectProfile,
-    getActiveProfile,
-  } = useProfiles();
+const initialFormData: ApplicantData = {
+  applicant_id: "",
+  net_income: 0,
+  monthly_debt: 0,
+  dti: 0,
+  disposable_income: 0,
+  emp_duration: "",
+  residential_status: "",
+  nsf_count: 0,
+  overdraft_usage: 0,
+  gambling_percent: 0,
+  loan_amount: 0,
+};
 
-  const [formData, setFormData] = useState({
-    creditScore: 0,
-    paymentHistory: 0,
-    debtUtilization: 0,
-    accounts: 0,
-    inquiries: 0,
-  });
+// Demo mode generates realistic responses based on the form data
+function generateDemoAssessment(data: ApplicantData): AssessmentResult {
+  // Calculate risk score
+  let riskScore = 0;
+  const factors: string[] = [];
+  const positives: string[] = [];
 
-  const [activeTab, setActiveTab] = useState('profiles');
+  // DTI evaluation
+  if (data.dti > 0.50) {
+    riskScore += 30;
+    factors.push("Critical: DTI ratio exceeds 50%");
+  } else if (data.dti > 0.43) {
+    riskScore += 20;
+    factors.push("Warning: DTI ratio above 43% threshold");
+  } else if (data.dti <= 0.36) {
+    positives.push("Healthy DTI ratio under 36%");
+  }
 
-  // Update formData when active profile changes
-  useEffect(() => {
-    if (isLoaded && activeProfileId) {
-      const profile = getActiveProfile();
-      if (profile) {
-        setFormData({
-          creditScore: profile.creditScore,
-          paymentHistory: profile.paymentHistory,
-          debtUtilization: profile.debtUtilization,
-          accounts: profile.accounts,
-          inquiries: profile.inquiries,
-        });
+  // Employment evaluation
+  if (data.emp_duration === "Unemployed") {
+    riskScore += 40;
+    factors.push("Critical: Applicant is currently unemployed");
+  } else if (data.emp_duration === "<1 yr") {
+    riskScore += 15;
+    factors.push("Note: Employment duration less than 1 year");
+  } else if (data.emp_duration === ">2 yr") {
+    positives.push("Stable employment history (2+ years)");
+  }
+
+  // NSF evaluation
+  if (data.nsf_count > 3) {
+    riskScore += 25;
+    factors.push(`High NSF count: ${data.nsf_count} incidents recorded`);
+  } else if (data.nsf_count > 0) {
+    riskScore += 10;
+    factors.push(`NSF incidents: ${data.nsf_count} on record`);
+  } else {
+    positives.push("No NSF incidents on record");
+  }
+
+  // Gambling evaluation
+  if (data.gambling_percent > 10) {
+    riskScore += 30;
+    factors.push(`Critical: Gambling activity at ${data.gambling_percent}% of income`);
+  } else if (data.gambling_percent > 5) {
+    riskScore += 15;
+    factors.push(`Elevated gambling activity: ${data.gambling_percent}%`);
+  } else if (data.gambling_percent === 0) {
+    positives.push("No gambling activity detected");
+  }
+
+  // Overdraft evaluation
+  if (data.overdraft_usage > 1000) {
+    riskScore += 15;
+    factors.push(`High overdraft usage: $${data.overdraft_usage.toLocaleString()}`);
+  } else if (data.overdraft_usage > 500) {
+    riskScore += 8;
+    factors.push(`Moderate overdraft usage: $${data.overdraft_usage.toLocaleString()}`);
+  }
+
+  // Home ownership bonus
+  if (data.residential_status === "OWN") {
+    riskScore -= 10;
+    positives.push("Home ownership indicates financial stability");
+  }
+
+  // Loan to income ratio
+  const loanToIncome = data.net_income > 0 ? data.loan_amount / (data.net_income * 12) : 1;
+  if (loanToIncome > 0.5) {
+    riskScore += 20;
+    factors.push("Loan amount exceeds 50% of annual income");
+  } else if (loanToIncome < 0.25) {
+    positives.push("Conservative loan-to-income ratio");
+  }
+
+  // Disposable income check
+  const monthlyPayment = data.loan_amount * 0.03; // Rough 3% monthly payment estimate
+  if (data.disposable_income < monthlyPayment * 1.5) {
+    riskScore += 15;
+    factors.push("Disposable income may not adequately cover payments");
+  } else {
+    positives.push("Sufficient disposable income for loan payments");
+  }
+
+  // Determine decision
+  const isApproved = riskScore < 50;
+  const decision = isApproved 
+    ? "APPROVED - Application meets credit risk thresholds"
+    : "REJECTED - Application exceeds acceptable risk parameters";
+
+  // Generate reasoning
+  let reasoning = isApproved
+    ? `The application for ${data.applicant_id} has been approved based on our comprehensive risk analysis. `
+    : `The application for ${data.applicant_id} has been rejected due to elevated risk factors. `;
+
+  if (positives.length > 0) {
+    reasoning += `Positive factors include: ${positives.join("; ")}. `;
+  }
+  if (factors.length > 0) {
+    reasoning += `Risk considerations: ${factors.join("; ")}.`;
+  }
+
+  // Generate evidence object
+  const evidence = {
+    applicant_id: data.applicant_id,
+    risk_score: Math.min(100, Math.max(0, riskScore)),
+    risk_rating: riskScore < 30 ? "LOW" : riskScore < 50 ? "MODERATE" : riskScore < 70 ? "HIGH" : "CRITICAL",
+    metrics: {
+      dti_ratio: data.dti,
+      dti_status: data.dti <= 0.36 ? "GOOD" : data.dti <= 0.43 ? "FAIR" : "POOR",
+      loan_to_income: Math.round(loanToIncome * 100) / 100,
+      employment_stability: data.emp_duration === ">2 yr" ? "STABLE" : data.emp_duration === "<1 yr" ? "NEW" : "NONE",
+      housing_status: data.residential_status,
+    },
+    risk_factors: factors,
+    positive_factors: positives,
+    recommendation: isApproved 
+      ? "Proceed with standard loan terms" 
+      : "Recommend applicant reapply after addressing risk factors",
+    analyzed_at: new Date().toISOString(),
+  };
+
+  return {
+    decision: {
+      decision,
+      reasoning,
+    },
+    evidence: JSON.stringify(evidence, null, 2),
+  };
+}
+
+export default function CreditRiskDashboard() {
+  const [isLoading, setIsLoading] = useState(false);
+  const [result, setResult] = useState<AssessmentResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [formData, setFormData] = useState<ApplicantData>(initialFormData);
+  const [demoMode, setDemoMode] = useState(true);
+
+  const handleFormChange = (data: ApplicantData) => {
+    setFormData(data);
+    // Clear previous results when form changes
+    if (result || error) {
+      setResult(null);
+      setError(null);
+    }
+  };
+
+  const handleAnalyzeRisk = async () => {
+    setIsLoading(true);
+    setError(null);
+    setResult(null);
+
+    // Simulate processing delay
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+
+    if (demoMode) {
+      // Use demo mode - generate assessment locally
+      const demoResult = generateDemoAssessment(formData);
+      setResult(demoResult);
+      setIsLoading(false);
+      return;
+    }
+
+    // Real API call
+    try {
+      const response = await fetch("http://localhost:8000/api/v1/analyze", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(formData),
+      });
+
+      if (!response.ok) {
+        throw new Error(`API request failed with status ${response.status}`);
       }
+
+      const assessmentResult: AssessmentResult = await response.json();
+      setResult(assessmentResult);
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : "An unexpected error occurred";
+      setError(errorMessage);
+    } finally {
+      setIsLoading(false);
     }
-  }, [activeProfileId, isLoaded, getActiveProfile]);
-
-  const creditScore = formData.creditScore;
-  const trendData = [
-    { month: 'Jun', score: creditScore - 27 },
-    { month: 'Jul', score: creditScore - 22 },
-    { month: 'Aug', score: creditScore - 14 },
-    { month: 'Sep', score: creditScore - 10 },
-    { month: 'Oct', score: creditScore - 4 },
-    { month: 'Nov', score: creditScore },
-  ];
-
-  const metrics = [
-    { label: 'Payment History', value: `${formData.paymentHistory}%`, status: 'good' as const },
-    { label: 'Debt Utilization', value: `${formData.debtUtilization}%`, status: 'good' as const },
-    { label: 'Active Accounts', value: `${formData.accounts}`, status: 'good' as const },
-    { label: 'Recent Inquiries', value: `${formData.inquiries}`, status: 'fair' as const },
-  ];
-
-  const handleFormSubmit = (data: any) => {
-    const updatedData = {
-      creditScore: parseInt(data.creditScore),
-      paymentHistory: parseInt(data.paymentHistory),
-      debtUtilization: parseInt(data.debtUtilization),
-      accounts: parseInt(data.activeAccounts),
-      inquiries: parseInt(data.recentInquiries),
-    };
-    setFormData(updatedData);
-
-    // Update active profile with new data
-    if (activeProfileId) {
-      updateProfileMetadata(activeProfileId, updatedData);
-    }
-
-    setActiveTab('analysis');
   };
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-background to-secondary/5">
-      {/* Header */}
-      <header className="border-b border-border/50 bg-card/50 backdrop-blur-sm">
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
+    <div className="min-h-screen bg-background">
+      <DashboardHeader />
+      
+      {/* Demo Mode Toggle */}
+      <div className="container mx-auto px-6 pt-6">
+        <Card className="border-primary/20 bg-primary/5">
+          <CardContent className="py-3">
+            <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-accent to-primary">
-                  <CreditCard className="h-5 w-5 text-accent-foreground" />
+                <TestTube2 className="h-5 w-5 text-primary" />
+                <div>
+                  <p className="text-sm font-medium">API Mode</p>
+                  <p className="text-xs text-muted-foreground">
+                    {demoMode 
+                      ? "Demo mode: AI assessment simulated locally" 
+                      : "Live mode: Connecting to localhost:8000"}
+                  </p>
                 </div>
-                <h1 className="text-2xl font-bold text-foreground">Credit Management</h1>
               </div>
-              <p className="text-sm text-muted-foreground">Manage and track all your credit accounts</p>
+              <div className="flex items-center gap-3">
+                <Badge variant={demoMode ? "secondary" : "default"} className="text-xs">
+                  {demoMode ? "Demo" : "Live API"}
+                </Badge>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="demo-mode" className="text-xs text-muted-foreground">
+                    Demo
+                  </Label>
+                  <Switch
+                    id="demo-mode"
+                    checked={!demoMode}
+                    onCheckedChange={(checked) => setDemoMode(!checked)}
+                  />
+                  <Label htmlFor="demo-mode" className="text-xs text-muted-foreground">
+                    Live
+                  </Label>
+                </div>
+              </div>
             </div>
-            <Link href="/analysis">
-              <Button className="gap-2 bg-accent hover:bg-accent/90">
-                View Analysis
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="grid gap-8 lg:grid-cols-4">
-          {/* Sidebar - Profile Manager */}
-          <Card className="border-border/50 bg-card/50 p-6 h-fit lg:col-span-1">
-            <ProfileManager
-              profiles={profiles}
-              activeProfileId={activeProfileId}
-              onProfileSelect={selectProfile}
-              onProfileCreate={createProfile}
-              onProfileDelete={deleteProfile}
-              onProfileUpdate={updateProfileMetadata}
-            />
-          </Card>
-
-          {/* Main Content - Credits Management */}
-          <div className="space-y-6 lg:col-span-3">
-            {activeProfileId && getActiveProfile() ? (
-              <>
-                {/* Summary Section */}
-                <div className="space-y-2">
-                  <h2 className="text-xl font-bold text-foreground">
-                    {getActiveProfile()?.name}
-                  </h2>
-                  <p className="text-sm text-muted-foreground">{getActiveProfile()?.email}</p>
-                </div>
-
-                {/* Summary Cards */}
-                <div className="grid gap-4 md:grid-cols-3">
-                  <Card className="border-border/50 bg-gradient-to-br from-card/50 to-card/30 p-4">
-                    <p className="text-xs font-medium text-muted-foreground">Total Accounts</p>
-                    <p className="text-3xl font-bold text-primary mt-2">
-                      {getActiveProfile()?.creditAccounts?.length || 0}
-                    </p>
-                  </Card>
-                  <Card className="border-border/50 bg-gradient-to-br from-card/50 to-card/30 p-4">
-                    <p className="text-xs font-medium text-muted-foreground">Total Debt</p>
-                    <p className="text-3xl font-bold text-accent mt-2">
-                      ${(
-                        getActiveProfile()?.creditAccounts?.reduce((sum, acc) => sum + acc.currentBalance, 0) || 0
-                      ).toLocaleString()}
-                    </p>
-                  </Card>
-                  <Card className="border-border/50 bg-gradient-to-br from-card/50 to-card/30 p-4">
-                    <p className="text-xs font-medium text-muted-foreground">Avg Interest Rate</p>
-                    <p className="text-3xl font-bold text-primary mt-2">
-                      {getActiveProfile()?.creditAccounts && getActiveProfile().creditAccounts.length > 0
-                        ? (
-                            getActiveProfile().creditAccounts.reduce((sum, acc) => sum + acc.interestRate, 0) /
-                            getActiveProfile().creditAccounts.length
-                          ).toFixed(2)
-                        : '0.00'}
-                      %
-                    </p>
-                  </Card>
-                </div>
-
-                {/* Accounts Manager */}
-                <Card className="border-border/50 bg-card/50 p-6">
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-lg font-semibold text-foreground">Credit Accounts</h3>
-                      <Link href="/analysis">
-                        <Button className="gap-2 bg-accent hover:bg-accent/90">
-                          <Plus className="h-4 w-4" />
-                          Add Account
-                        </Button>
-                      </Link>
-                    </div>
-                    <CreditAccountsManager
-                      accounts={getActiveProfile()?.creditAccounts || []}
-                      totalDebt={getActiveProfile()?.creditAccounts?.reduce((sum, acc) => sum + acc.currentBalance, 0) || 0}
-                    />
-                  </div>
-                </Card>
-              </>
-            ) : (
-              <Card className="border-border/50 bg-card/50 p-8">
-                <div className="flex flex-col items-center justify-center py-12 text-center">
-                  <CreditCard className="mb-4 h-12 w-12 text-muted-foreground/50" />
-                  <p className="text-muted-foreground">Select or create a profile to manage credit accounts</p>
-                </div>
-              </Card>
-            )}
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       </div>
-    </main>
+
+      <main className="container mx-auto px-6 py-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Left Side - Input Form */}
+          <div className="lg:col-span-5 space-y-6">
+            <ApplicantForm 
+              formData={formData}
+              onFormChange={handleFormChange}
+              onSubmit={handleAnalyzeRisk} 
+              isLoading={isLoading} 
+            />
+          </div>
+
+          {/* Right Side - Summary & Results */}
+          <div className="lg:col-span-7 space-y-6">
+            {/* Live Summary */}
+            <ApplicantSummary data={formData} />
+            
+            {/* Risk Assessment Results */}
+            <RiskAssessment result={result} error={error} />
+          </div>
+        </div>
+      </main>
+
+      {/* Footer */}
+      <footer className="border-t border-border/40 bg-card/50 mt-8">
+        <div className="container mx-auto px-6 py-4">
+          <p className="text-xs text-muted-foreground text-center">
+            Credit Risk Assessment powered by AI. Results are advisory and should be reviewed by authorized personnel.
+          </p>
+        </div>
+      </footer>
+    </div>
   );
 }
