@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+pydantic
+pydantic-settings
+qdrant-client[fastembed]
+google-genai
+python-dotenv
+pytest
+httpx

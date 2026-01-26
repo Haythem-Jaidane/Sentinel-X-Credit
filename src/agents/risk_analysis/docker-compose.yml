@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  risk-engine:
+    # Build from the current directory
+    build: .
+    container_name: risk_engine_prod
+    
+    # Inject Environment Variables here!
+    # Docker will read your local .env file and pass vars to the container.
+    env_file:
+      - .env
+      
+    # Map Port 8000 on host to 8000 in container
+    ports:
+      - "8000:8000"
+      
+    # Auto-restart if it crashes
+    #restart: always
+    
+    # Healthcheck (Optional but Professional)
+    # Checks if the app is actually ready to accept traffic
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3

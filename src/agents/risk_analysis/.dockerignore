@@ -1,0 +1,22 @@
+# Ignore Git files
+.git
+.gitignore
+
+# Ignore Environment Secrets (NEVER COPY THIS)
+.env
+
+# Ignore Python Cache
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+
+# Ignore Virtual Environment
+env/
+venv/
+.venv/
+
+# Ignore Tests and Data (We don't need history.json inside the app image)
+tests/
+data/
+scripts/
