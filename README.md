@@ -1,79 +1,174 @@
-# 🛡️ Sentinel-X Credit
+# Sentinel-X Credit
 
-**Next-Generation AI Credit Risk Assessment System**
-
-Sentinel-X Credit is a modular, microservices-based platform designed to automate loan application processing. It combines Optical Character Recognition (OCR) for document digitization with a Generative AI Risk Engine to provide instant, evidence-based credit decisions.
+AI-assisted credit risk assessment — FastAPI backend (Gemini + Qdrant RAG) + Next.js loan officer dashboard.
 
 ---
 
-## 🚀 Project Status: Phase 2 Submission
-**Current State:** Microservices Development & Core Logic Implementation.
+## What's in here
 
-- ✅ **Risk Analysis Engine:** Fully functional, Dockerized, and tested.
-- 🚧 **OCR Agent:** Core extraction logic implemented.
-- ✅ **Frontend Dashboard:** Next.js UI implemented and integrated with backend services.
-- 🔜 **Next Phase:** API Gateway & Service Orchestration.
+| Module | Path | Status |
+|---|---|---|
+| Risk Analysis API | `src/agents/risk_analysis` | ✅ Implemented |
+| Frontend Dashboard | `src/frontend` | ✅ Implemented |
+
 
 ---
 
-## 📂 Repository Structure
+## Architecture
 
-```text
-Sentinel-X-Credit/
-├── src/
-│   ├── frontend/             # Next.js Web Dashboard for Loan Officers
-│   │   └── my-app/           # Main Next.js project folder
-│   └── agents/
-│       ├── risk_analysis/    # The Core AI Brain (FastAPI + Gemini + Qdrant)
-│       └── OCR_extraction/   # Document Processing Service
-├── notebooks/                # Research and Prototyping
-└── env/                      # Local environment configurations
-🧠 Core Module: Risk Analysis Engine
-The Risk Engine uses Retrieval-Augmented Generation (RAG) to compare new applicants against a vector database of historical loan outcomes.
+```
+Next.js UI
+    │  POST /api/v1/analyze
+    ▼
+FastAPI (risk engine)
+    │  embed narratives → FastEmbed (BAAI/bge-small-en-v1.5)
+    ▼
+Qdrant (hybrid vector search, RRF fusion)
+    │  retrieved historical evidence
+    ▼
+Gemini (gemini-flash-latest)
+    │  JSON decision + reasoning + risk factors
+    ▼
+API response → UI
+```
 
-🔌 API Integration
-The system is designed for decoupled communication. The frontend sends application data to the Dockerized Risk Engine via the following endpoint:
+---
 
-Endpoint: POST http://localhost:8000/api/v1/analyze
+## Quick Start
 
-Key Features:
+### 1. Backend (Docker)
 
-Hybrid Analysis: Combines numerical financial data (DTI, Income) with behavioral data (Gambling, Overdrafts).
-
-RAG Architecture: Vectorizes applicant data to find similar past cases using Qdrant.
-
-Generative Decisioning: Uses Google Gemini to synthesize numerical data into a plain-English approval decision.
-
-Production Ready: Fully containerized with Docker and tested with Pytest. 
-🛠️ Installation & Setup
-1. Start the Risk Engine (Backend)
-Navigate to the agent directory and launch the containerized service:
+```bash
 cd src/agents/risk_analysis
-# Ensure your .env file is configured with GOOGLE_API_KEY & QDRANT keys
-docker-compose up --build -d 
-Verify the backend is running at http://localhost:8000/docs.
+cp .env.example .env
+# Fill in your keys (see below), then:
+docker-compose up --build
+```
 
-2. Launch the Frontend Dashboard
-The frontend is a modern dashboard built for Loan Officers to visualize risk scores. It is pre-configured to talk to the backend container on port 8000.
-cd src/frontend/my-app
+**`.env` required values:**
+```dotenv
+GOOGLE_API_KEY=your_gemini_key
+QDRANT_URL=https://your-cluster.qdrant.io
+QDRANT_API_KEY=your_qdrant_key
+COLLECTION_NAME=credit_risk_v1
+```
+
+Verify it's running:
+- Health: `http://localhost:8000/health`
+- API docs: `http://localhost:8000/docs`
+
+> **Heads up:** The Docker healthcheck uses `curl`, which isn't included in `python:3.11-slim` by default. If health checks fail, either install curl in the Dockerfile or remove the healthcheck from `docker-compose.yml`.
+
+### 2. Frontend
+
+```bash
+cd src/frontend
 npm install
 npm run dev
-Access the UI at http://localhost:3000.
-📄 OCR Extraction Module
-A dedicated Python service for extracting text and key-value pairs from bank statements and ID documents.
+```
 
-Input: PDF/Images (Bank Statements).
+Open `http://localhost:3000`.
 
-Output: Structured JSON (Income, Expenses, Debt).
+Start in **Demo mode** first (no backend needed). Switch to **Live mode** once the backend is up.
 
-Integration: This module feeds processed data directly into the Risk Engine's analysis endpoint 
-🗺️ Roadmap
-[x] Phase 1: Research & Notebook Prototyping
+---
 
-[x] Phase 2: Core Microservices Development (Risk Engine Complete)
+## API Endpoints
 
-[x] Phase 3: Frontend-to-Backend Integration (/api/v1/analyze)
+### `GET /health`
+```json
+{ "status": "operational", "mode": "cloud_connected" }
+```
 
-[ ] Phase 4: Full OCR-to-Risk Pipeline Automation
+### `POST /api/v1/analyze`
+Analyze a new applicant. Returns decision + RAG evidence.
 
-[ ] Phase 5: Service Orchestration & Production Deployment 
+```bash
+curl -X POST http://localhost:8000/api/v1/analyze \
+  -H "Content-Type: application/json" \
+  -d '{
+    "applicant_id": "new_120",
+    "net_income": 3200,
+    "monthly_debt": 1400,
+    "dti": 0.44,
+    "disposable_income": 800,
+    "emp_duration": "<1 yr",
+    "residential_status": "RENT",
+    "nsf_count": 2,
+    "overdraft_usage": 600,
+    "gambling_percent": 8,
+    "loan_amount": 9000
+  }'
+```
+
+Response shape:
+```json
+{
+  "decision": {
+    "decision": "REJECTED",
+    "confidence": "High",
+    "reasoning": "...",
+    "risk_factors": ["High DTI", "Recent NSF activity"]
+  },
+  "evidence": "- Outcome: REJECTED (Score: 0.82)\n- Outcome: APPROVED (Score: 0.74)"
+}
+```
+
+### `POST /api/v1/teach`
+Add a labeled historical case to Qdrant (used to improve future decisions).
+
+```bash
+curl -X POST http://localhost:8000/api/v1/teach \
+  -H "Content-Type: application/json" \
+  -d '{
+    "applicant_id": "hist_9001",
+    "net_income": 7000,
+    "monthly_debt": 900,
+    "dti": 0.13,
+    "disposable_income": 4500,
+    "emp_duration": ">2 yr",
+    "residential_status": "OWN",
+    "banking_tenure": 72,
+    "nsf_count": 0,
+    "overdraft_usage": 0,
+    "gambling_percent": 0,
+    "loan_amount": 25000,
+    "loan_purpose": "home_improvement",
+    "outcome": "APPROVED"
+  }'
+```
+
+---
+
+## Known Issues
+
+- **Seed data missing** — `scripts/init_db.py` expects `data/history.json`, which doesn't exist yet. Bulk seeding won't work until you create it.
+- **Frontend API URL hardcoded** — Live mode points to `http://localhost:8000` directly in `app/page.tsx`. The `NEXT_PUBLIC_API_URL` env var in `.env.local.example` is defined but not wired up.
+- **Feature mismatch** — The UI doesn't send `banking_tenure` or `loan_purpose`, so RAG evidence quality will be slightly weaker than what the teach schema expects.
+- **CORS is fully open (`*`)** — Fine for local dev, lock it down before any production deployment.
+
+---
+
+## Tests
+
+```bash
+# Backend (from src/agents/risk_analysis)
+pytest -v                        # local FastAPI tests
+TEST_MODE=docker pytest -v       # against running Docker container
+
+# Frontend (from src/frontend)
+npm run lint
+npm run build
+```
+
+---
+
+## Local Python (no Docker)
+
+```bash
+cd src/agents/risk_analysis
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
